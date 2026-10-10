@@ -58,3 +58,73 @@ export function parseUpdate(body) {
   if ('status' in body) {
     if (!isStatus(body.status)) {
       return { error: 'Status must be todo, doing, or done' };
+    }
+    patch.status = body.status;
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return { error: 'Nothing to update' };
+  }
+
+  return { value: patch };
+}
+
+function toTask(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listTasks(db, status) {
+  const sql = status
+    ? 'SELECT * FROM tasks WHERE status = ? ORDER BY created_at DESC'
+    : 'SELECT * FROM tasks ORDER BY created_at DESC';
+  const statement = db.prepare(sql);
+  const rows = status ? statement.all(status) : statement.all();
+  return rows.map(toTask);
+}
+
+export function getTask(db, id) {
+  const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  return row ? toTask(row) : null;
+}
+
+export function createTask(db, input) {
+  const now = new Date().toISOString();
+  const result = db.prepare(`
+    INSERT INTO tasks (title, notes, status, created_at, updated_at)
+    VALUES (?, ?, 'todo', ?, ?)
+  `).run(input.title, input.notes, now, now);
+
+  return getTask(db, Number(result.lastInsertRowid));
+}
+
+export function updateTask(db, id, patch) {
+  const existing = getTask(db, id);
+  if (!existing) return null;
+
+  const next = {
+    title: patch.title ?? existing.title,
+    notes: patch.notes ?? existing.notes,
+    status: patch.status ?? existing.status,
+    updatedAt: new Date().toISOString(),
+  };
+
+  db.prepare(`
+    UPDATE tasks
+    SET title = ?, notes = ?, status = ?, updated_at = ?
+    WHERE id = ?
+  `).run(next.title, next.notes, next.status, next.updatedAt, id);
+
+  return getTask(db, id);
+}
+
+export function deleteTask(db, id) {
+  const result = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  return result.changes > 0;
+}
