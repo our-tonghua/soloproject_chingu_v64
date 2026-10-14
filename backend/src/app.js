@@ -48,3 +48,45 @@ export function createApp(db, { staticDir } = {}) {
     const parsed = parseCreate(req.body);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     res.status(201).json({ task: createTask(db, parsed.value) });
+  });
+
+  app.patch('/api/tasks/:id', (req, res) => {
+    const id = readId(req.params.id);
+    if (id === null) return res.status(400).json({ error: 'Invalid task id' });
+
+    const parsed = parseUpdate(req.body);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+    const task = updateTask(db, id, parsed.value);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
+    res.json({ task });
+  });
+
+  app.delete('/api/tasks/:id', (req, res) => {
+    const id = readId(req.params.id);
+    if (id === null) return res.status(400).json({ error: 'Invalid task id' });
+    if (!deleteTask(db, id)) return res.status(404).json({ error: 'Task not found' });
+    res.status(204).end();
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  app.use((error, _req, res, next) => {
+    if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
+      return res.status(400).json({ error: 'Invalid JSON' });
+    }
+    next(error);
+  });
+
+  if (staticDir && fs.existsSync(path.join(staticDir, 'index.html'))) {
+    app.use(express.static(staticDir));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(staticDir, 'index.html'));
+    });
+  }
+
+  return app;
+}
