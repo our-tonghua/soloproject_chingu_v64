@@ -98,3 +98,107 @@ export default function App() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function addTask(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const data = await api.create({ title, notes });
+      setTasks((current) => [data.task, ...current]);
+      setTitle('');
+      setNotes('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateTask(id, patch) {
+    setError('');
+    try {
+      const data = await api.update(id, patch);
+      setTasks((current) => current.map((task) => (task.id === id ? data.task : task)));
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
+  }
+
+  async function deleteTask(task) {
+    if (!window.confirm(`Delete “${task.title}”?`)) return;
+    setError('');
+    try {
+      await api.remove(task.id);
+      setTasks((current) => current.filter((item) => item.id !== task.id));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const openCount = tasks.filter((task) => task.status !== 'done').length;
+
+  return (
+    <main className="page">
+      <header className="top">
+        <div>
+          <h1>Task Manager</h1>
+          <p className="lede">A personal board. Each card is a row in SQLite, changed through the API.</p>
+        </div>
+        <p className="count">{openCount} open</p>
+      </header>
+
+      <form className="composer" onSubmit={addTask}>
+        <label>
+          Title
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="What needs doing?"
+            maxLength={120}
+            required
+          />
+        </label>
+        <label>
+          Notes
+          <textarea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="Optional detail"
+            maxLength={2000}
+            rows={2}
+          />
+        </label>
+        <button type="submit" disabled={saving || !title.trim()}>
+          {saving ? 'Adding…' : 'Add task'}
+        </button>
+      </form>
+
+      {error ? <p className="banner" role="alert">{error}</p> : null}
+      {loading ? <p className="loading">Loading tasks…</p> : null}
+
+      <section className="board" aria-label="Task board">
+        {COLUMNS.map((column) => {
+          const items = tasks.filter((task) => task.status === column.id);
+          return (
+            <section key={column.id} className="column" aria-labelledby={`${column.id}-heading`}>
+              <header>
+                <h2 id={`${column.id}-heading`}>{column.label}</h2>
+                <span>{items.length}</span>
+              </header>
+              {items.length === 0 ? <p className="empty">{column.empty}</p> : null}
+              {items.map((task) => (
+                <TaskCard key={task.id} task={task} onUpdate={updateTask} onDelete={deleteTask} />
+              ))}
+            </section>
+          );
+        })}
+      </section>
+    </main>
+  );
+}
