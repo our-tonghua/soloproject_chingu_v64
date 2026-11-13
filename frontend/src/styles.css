@@ -229,4 +229,3 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .composer, .board { grid-template-columns: 1fr; }
   .top { align-items: flex-start; flex-direction: column; }
 }
-/* mobile fix */
