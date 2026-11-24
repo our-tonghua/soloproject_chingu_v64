@@ -90,4 +90,4 @@ export function createApp(db, { staticDir } = {}) {
 
   return app;
 }
-// cors fix
+// static serve
