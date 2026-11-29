@@ -90,4 +90,3 @@ export function createApp(db, { staticDir } = {}) {
 
   return app;
 }
-// static serve
